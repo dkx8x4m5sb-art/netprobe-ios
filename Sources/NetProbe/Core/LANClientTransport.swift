@@ -93,7 +93,10 @@ final class LANClientTransport: TrafficTransport {
             }
         } else {
             guard udpPort > 0 else { throw ProbeError.protocolViolation("对端未提供 udpPort") }
-            udpServerAddr = Sock.makeAddr(host: config.host, port: udpPort)!
+            guard let dest = Sock.makeAddr(host: config.host, port: udpPort) else {
+                throw ProbeError.badAddress(config.host)
+            }
+            udpServerAddr = dest
             let s = try Sock.udpSocket(port: 0, send: config.sendBufferBytes, recv: config.recvBufferBytes)
             udpFd = s.fd
             Sock.setRecvTimeout(udpFd, ms: 100)

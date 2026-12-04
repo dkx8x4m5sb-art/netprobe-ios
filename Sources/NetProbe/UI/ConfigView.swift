@@ -6,6 +6,7 @@ struct ActiveRun: Identifiable {
 }
 
 struct ConfigView: View {
+    @Environment(HistoryStore.self) private var history
     @State private var config = TestConfig()
     @State private var active: ActiveRun?
 
@@ -206,6 +207,7 @@ struct ConfigView: View {
         .navigationTitle("NetProbe")
         .fullScreenCover(item: $active) { item in
             RunView(config: item.config)
+                .environment(history)
         }
     }
 

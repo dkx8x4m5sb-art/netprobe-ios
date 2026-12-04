@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths-ignore:
       - 'ci/**'
+      - 'docs/**'
+      - '**.md'
+      - 'tools/**'
   workflow_dispatch:
 
 permissions:
@@ -99,6 +102,18 @@ jobs:
             --title "NetProbe $TAG" \
             --notes "未签名 arm64 IPA。需用 Sideloadly / AltStore / TrollStore 等工具自签后安装。" \
             --latest || echo "release step failed (non-fatal)"
+
+      - name: Clear stale failure log
+        if: success()
+        run: |
+          set -uo pipefail
+          if [ -f ci/last-failure.log ]; then
+            git rm -q --ignore-unmatch ci/last-failure.log || rm -f ci/last-failure.log
+            git config user.name "ci-bot"
+            git config user.email "ci-bot@users.noreply.github.com"
+            git commit -m "ci: clear stale failure log [skip ci]" || true
+            git push || true
+          fi
 
       - name: Commit failure log
         if: failure()
