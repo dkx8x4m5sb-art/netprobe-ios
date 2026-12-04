@@ -133,6 +133,10 @@ final class ProbeEngine {
         var lastBytes = 0
         var lastNs = startNs
         var index = 0
+        var lastPublish: Double = -.infinity
+        // 采样固定 100 ms，读数按用户设定的间隔推送；
+        // 数字变化太密时滚动动画会互相打断，看起来就是一片糊影。
+        let publishInterval = max(0.05, Double(config.displayIntervalMs) / 1000)
 
         while true {
             try? await Task.sleep(nanoseconds: 100_000_000)
@@ -148,7 +152,10 @@ final class ProbeEngine {
             lastNs = now
 
             elapsed = MonoClock.delta(from: startNs, to: now)
-            currentBps = bps
+            if elapsed - lastPublish >= publishInterval {
+                currentBps = bps
+                lastPublish = elapsed
+            }
             totalBytes = bytes
             samples.append(Sample(index: index, t: elapsed, bps: bps))
             index += 1

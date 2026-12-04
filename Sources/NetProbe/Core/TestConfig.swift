@@ -103,6 +103,9 @@ struct TestConfig: Codable, Equatable, Sendable {
 
     var warmupSeconds: Double = 2
 
+    /// 实时读数的刷新间隔（毫秒）。采样仍固定 100 ms，只影响数字与曲线的推送频率。
+    var displayIntervalMs: Int = 250
+
     var host: String = "192.168.1.10"
     var port: UInt16 = 5201
 
@@ -153,7 +156,7 @@ extension TestConfig {
         case durationSeconds, streams, blockSize
         case tcpNoDelay, sendBufferBytes, recvBufferBytes
         case udpTargetBitsPerSecond, udpPacketSize, udpUnlimited
-        case warmupSeconds, host, port
+        case warmupSeconds, host, port, displayIntervalMs
         case nodeID, autoSelectNode
     }
 
@@ -175,6 +178,7 @@ extension TestConfig {
         udpPacketSize = try c.decodeIfPresent(Int.self, forKey: .udpPacketSize) ?? 1200
         udpUnlimited = try c.decodeIfPresent(Bool.self, forKey: .udpUnlimited) ?? false
         warmupSeconds = try c.decodeIfPresent(Double.self, forKey: .warmupSeconds) ?? 2
+        displayIntervalMs = try c.decodeIfPresent(Int.self, forKey: .displayIntervalMs) ?? 250
         host = try c.decodeIfPresent(String.self, forKey: .host) ?? "192.168.1.10"
         port = try c.decodeIfPresent(UInt16.self, forKey: .port) ?? 5201
         nodeID = try c.decodeIfPresent(String.self, forKey: .nodeID)

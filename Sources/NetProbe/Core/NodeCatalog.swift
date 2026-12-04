@@ -14,13 +14,22 @@ final class NodeCatalog {
     private(set) var customNodes: [SpeedNode] = []
     private(set) var lastError: String?
 
+    /// 从 Ookla 公共列表拉到的运营商节点，带缓存。
+    private(set) var carrierNodes: [SpeedNode] = []
+    private(set) var carrierUpdatedAt: Date?
+    private(set) var carrierError: String?
+    private(set) var carrierLoading = false
+
     private let storageKey = "netprobe.customNodes.v1"
+    private let carrierKey = "netprobe.carrierNodes.v1"
+    private let carrierTimeKey = "netprobe.carrierTime.v1"
 
     init() {
         load()
+        loadCarriers()
     }
 
-    var allNodes: [SpeedNode] { BuiltinNodes.all + customNodes }
+    var allNodes: [SpeedNode] { BuiltinNodes.all + carrierNodes + customNodes }
 
     var grouped: [NodeGroup] {
         Dictionary(grouping: allNodes, by: \.region)
@@ -108,6 +117,59 @@ final class NodeCatalog {
         let enc = JSONEncoder()
         enc.outputFormatting = [.prettyPrinted, .sortedKeys]
         return try enc.encode(customNodes)
+    }
+
+    // MARK: - 运营商节点
+
+    /// 拉取一次 Ookla 公共列表。失败不清空旧缓存，避免一次网络抖动把节点全弄丢。
+    func refreshCarriers() async {
+        if carrierLoading { return }
+        carrierLoading = true
+        carrierError = nil
+        defer { carrierLoading = false }
+
+        do {
+            let servers = try await OoklaList.fetchNearest()
+            var seen = Set<String>()
+            let nodes = servers
+                .compactMap { $0.toNode() }
+                .filter { seen.insert($0.id).inserted }
+                .sorted { $0.name < $1.name }
+
+            guard !nodes.isEmpty else {
+                carrierError = "列表已返回，但没有解析出可用节点。接口字段可能变了。"
+                return
+            }
+            carrierNodes = Array(nodes.prefix(40))
+            carrierUpdatedAt = Date()
+            saveCarriers()
+        } catch {
+            carrierError = "拉取失败：\(error.localizedDescription)。可直接用自定义节点手动添加。"
+        }
+    }
+
+    func clearCarriers() {
+        carrierNodes = []
+        carrierUpdatedAt = nil
+        carrierError = nil
+        saveCarriers()
+    }
+
+    private func loadCarriers() {
+        if let data = UserDefaults.standard.data(forKey: carrierKey),
+           let list = try? JSONDecoder().decode([SpeedNode].self, from: data) {
+            carrierNodes = list
+        }
+        if let t = UserDefaults.standard.object(forKey: carrierTimeKey) as? Date {
+            carrierUpdatedAt = t
+        }
+    }
+
+    private func saveCarriers() {
+        if let data = try? JSONEncoder().encode(carrierNodes) {
+            UserDefaults.standard.set(data, forKey: carrierKey)
+        }
+        UserDefaults.standard.set(carrierUpdatedAt, forKey: carrierTimeKey)
     }
 
     // MARK: - 持久化

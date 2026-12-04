@@ -141,7 +141,7 @@ struct ConfigView: View {
     }
 
     private var paramsSection: some View {
-        Section("参数") {
+        Section {
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
                     Text("时长")
@@ -174,6 +174,15 @@ struct ConfigView: View {
                 }
                 Slider(value: $config.warmupSeconds, in: 0...10, step: 1)
             }
+
+            Picker("读数刷新", selection: $config.displayIntervalMs) {
+                Text("100 ms").tag(100)
+                Text("250 ms").tag(250)
+                Text("500 ms").tag(500)
+                Text("1 s").tag(1000)
+            }
+        } footer: {
+            Text("读数刷新只影响实时数字与曲线的推送频率，采样与统计仍按 100 ms 进行。数字变化太快时滚动动画会互相打断，看起来就是一片糊影。")
         }
     }
 

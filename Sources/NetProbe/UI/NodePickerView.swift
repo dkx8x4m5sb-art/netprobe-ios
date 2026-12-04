@@ -54,7 +54,9 @@ struct NodePickerView: View {
                 } header: {
                     Text("\(group.region.title) · \(group.nodes.count)")
                 } footer: {
-                    if group.region == .custom && group.nodes.isEmpty {
+                    if group.region == .carrier {
+                        Text("来自 Ookla 公共列表，由第三方运营，质量参差，只适合横向比较。可在「设置 → 运营商节点」刷新或清空。")
+                    } else if group.region == .custom && group.nodes.isEmpty {
                         Text("还没有自定义节点。到「设置 → 节点管理」里添加，或导入 JSON。")
                     }
                 }

@@ -40,12 +40,14 @@ struct SettingsView: View {
                 Text("内置节点的地址是公开镜像源，只测下行。需要测上传、或想指定运营商节点时，在这里添加自己的端点。")
             }
 
+            carrierSection
             rulesSection
             metricsSection
             docsSection
 
             Section {
                 LabeledContent("内置节点", value: "\(BuiltinNodes.all.count) 个")
+                LabeledContent("运营商节点", value: "\(catalog.carrierNodes.count) 个")
                 LabeledContent("自定义节点", value: "\(catalog.customNodes.count) 个")
                 LabeledContent("版本", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?")
             } header: {
@@ -68,6 +70,46 @@ struct SettingsView: View {
             Button("好", role: .cancel) {}
         } message: {
             Text(message ?? "")
+        }
+    }
+
+    // MARK: - 运营商节点
+
+    private var carrierSection: some View {
+        Section {
+            LabeledContent("已缓存", value: "\(catalog.carrierNodes.count) 个")
+            if let updated = catalog.carrierUpdatedAt {
+                LabeledContent("上次刷新", value: updated.formatted(date: .abbreviated, time: .shortened))
+            }
+            Button {
+                Task { await catalog.refreshCarriers() }
+            } label: {
+                HStack {
+                    Label("刷新运营商节点", systemImage: "arrow.clockwise")
+                    Spacer()
+                    if catalog.carrierLoading { ProgressView() }
+                }
+            }
+            .disabled(catalog.carrierLoading)
+
+            if !catalog.carrierNodes.isEmpty {
+                Button(role: .destructive) {
+                    catalog.clearCarriers()
+                } label: {
+                    Text("清空运营商节点")
+                }
+            }
+
+            if let err = catalog.carrierError {
+                Text(err)
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        } header: {
+            Text("运营商节点（实验）")
+        } footer: {
+            Text("数据来自 speedtest.net 网页端自用的服务器列表，取离你最近的一批，按 电信/联通/移动/广电/教育网 归类。它不是公开 API：没有文档、随时可能失效，节点也由第三方运营，质量参差。拉取失败会保留上一次的缓存，不会影响内置节点。")
         }
     }
 

@@ -105,6 +105,8 @@ private struct LiveBody: View {
         }
     }
 
+    private var reading: ReadingValue { ReadingValue(bps: engine.currentBps) }
+
     private var directionSymbol: String {
         switch config.effectiveDirection {
         case .download: return "arrow.down"
@@ -126,15 +128,15 @@ private struct LiveBody: View {
 
                     if engine.phase == .preparing {
                         Text("—")
-                            .font(.system(size: 56, weight: .bold, design: .rounded))
+                            .font(.system(size: 54, weight: .bold, design: .rounded))
                             .foregroundStyle(.secondary)
-                            .frame(height: 66)
+                            .frame(width: 148, height: 62)
                     } else {
-                        RollingNumber(value: engine.currentBps / 1_000_000, size: 56)
-                            .frame(height: 66)
+                        RollingNumber(reading: reading, size: 54, maxWidth: 148)
+                            .frame(height: 62)
                     }
 
-                    Text("Mbps")
+                    Text(reading.unit)
                         .font(.system(size: 16, weight: .medium, design: .rounded))
                         .foregroundStyle(.secondary)
                         .padding(.top, 2)

@@ -15,6 +15,8 @@ struct NetProbeApp: App {
 }
 
 struct RootView: View {
+    @Environment(NodeCatalog.self) private var catalog
+
     var body: some View {
         TabView {
             NavigationStack { ConfigView() }
@@ -28,6 +30,13 @@ struct RootView: View {
 
             NavigationStack { AboutView() }
                 .tabItem { Label("说明", systemImage: "info.circle") }
+        }
+        .task {
+            // 首次启动或缓存超过 7 天时静默拉一次；失败不打扰，设置页里可以手动重试。
+            let stale = catalog.carrierUpdatedAt.map { Date().timeIntervalSince($0) > 7 * 86_400 } ?? true
+            if catalog.carrierNodes.isEmpty || stale {
+                await catalog.refreshCarriers()
+            }
         }
     }
 }

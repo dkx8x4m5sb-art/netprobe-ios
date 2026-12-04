@@ -3,6 +3,7 @@ import Foundation
 /// 节点所属区域。分组的顺序即是界面里的展示顺序。
 enum NodeRegion: String, Codable, CaseIterable, Identifiable, Sendable {
     case mainland
+    case carrier
     case hkmo
     case asia
     case europe
@@ -15,6 +16,7 @@ enum NodeRegion: String, Codable, CaseIterable, Identifiable, Sendable {
     var title: String {
         switch self {
         case .mainland: return "中国大陆"
+        case .carrier: return "运营商（实验）"
         case .hkmo: return "中国港澳台"
         case .asia: return "亚太其他"
         case .europe: return "欧洲"
@@ -27,12 +29,13 @@ enum NodeRegion: String, Codable, CaseIterable, Identifiable, Sendable {
     var order: Int {
         switch self {
         case .mainland: return 0
-        case .hkmo: return 1
-        case .asia: return 2
-        case .europe: return 3
-        case .america: return 4
-        case .global: return 5
-        case .custom: return 6
+        case .carrier: return 1
+        case .hkmo: return 2
+        case .asia: return 3
+        case .europe: return 4
+        case .america: return 5
+        case .global: return 6
+        case .custom: return 7
         }
     }
 }

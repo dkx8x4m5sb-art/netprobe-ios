@@ -1,5 +1,30 @@
 import SwiftUI
 
+/// 把 bps 换算成「最多 4 位整数 + 1~2 位小数」的显示量，保证读数永远装得进圆环。
+struct ReadingValue: Equatable {
+    var value: Double
+    var unit: String
+    var decimals: Int
+
+    init(bps: Double) {
+        let m = max(0, bps / 1_000_000)
+        if m >= 1000 {
+            let g = m / 1000
+            value = g
+            unit = "Gbps"
+            decimals = g >= 100 ? 1 : 2
+        } else {
+            value = m
+            unit = "Mbps"
+            decimals = m < 100 ? 1 : 0
+        }
+    }
+
+    var text: String {
+        String(format: "%.\(decimals)f", value)
+    }
+}
+
 /// 大号读数：数字变化时按方向上下滚动，并带轻微动态模糊。
 ///
 /// 滚动用的是系统接口 `ContentTransition.numericText(value:)`（iOS 17+），
@@ -7,44 +32,40 @@ import SwiftUI
 ///
 /// 模糊没有对应的系统接口：苹果在 iOS 18 才给出逐字形渲染的 `TextRenderer`
 /// （可在 `GraphicsContext` 上 `addFilter(.blur)`，逐个 run slice 处理）。
-/// 本项目最低支持 iOS 17，所以这里用「随变化幅度衰减的外层模糊」近似动感，
-/// 幅度控制得很小，避免读数在稳态时糊成一片。
+/// 本项目最低支持 iOS 17，所以这里用随变化幅度衰减的外层模糊近似动感。
+/// 幅度上限压得很低（1.6 pt），并且只在变化超过 2% 时触发，
+/// 否则 10 Hz 刷新下每一帧都在重新起动画，读数会糊成一团。
 struct RollingNumber: View {
-    /// 已换算成显示单位（Mbps）的数值。
-    var value: Double
-    var size: CGFloat = 56
+    var reading: ReadingValue
+    var size: CGFloat = 54
+    /// 可用宽度，超出时自动缩字号，保证不越出圆环。
+    var maxWidth: CGFloat = 150
 
     @State private var blur: CGFloat = 0
 
-    /// 小于 100 保留一位小数，大于等于 100 取整，避免四位数挤破圆环。
-    private var decimals: Int { value < 100 ? 1 : 0 }
-
-    private var text: String {
-        String(format: "%.\(decimals)f", value)
-    }
-
     var body: some View {
-        Text(text)
+        Text(reading.text)
             .font(.system(size: size, weight: .bold, design: .rounded))
             .monospacedDigit()
             .lineLimit(1)
-            .minimumScaleFactor(0.5)
-            .contentTransition(.numericText(value: value))
-            .animation(.smooth(duration: 0.32), value: value)
+            .minimumScaleFactor(0.4)
+            .frame(width: maxWidth)
+            .contentTransition(.numericText(value: reading.value))
+            .animation(.smooth(duration: 0.30), value: reading.value)
             .blur(radius: blur)
-            .onChange(of: value) { oldValue, newValue in
+            .onChange(of: reading.value) { oldValue, newValue in
                 pulseBlur(oldValue: oldValue, newValue: newValue)
             }
-            .accessibilityLabel(text)
+            .accessibilityLabel("\(reading.text) \(reading.unit)")
     }
 
     private func pulseBlur(oldValue: Double, newValue: Double) {
         let relative = abs(newValue - oldValue) / max(abs(newValue), 1)
-        guard relative > 0.01 else { return }
-        blur = min(2.4, 0.5 + relative * 8)
+        guard relative > 0.02 else { return }
+        blur = min(1.6, 0.4 + relative * 5)
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(70))
-            withAnimation(.easeOut(duration: 0.30)) { blur = 0 }
+            try? await Task.sleep(for: .milliseconds(60))
+            withAnimation(.easeOut(duration: 0.26)) { blur = 0 }
         }
     }
 }
@@ -52,7 +73,7 @@ struct RollingNumber: View {
 /// 读数背后的同心圆环与呼吸脉冲，只在测试进行时扩散。
 struct DialBackdrop: View {
     var active: Bool
-    var diameter: CGFloat = 240
+    var diameter: CGFloat = 228
 
     @State private var pulse = false
 
@@ -102,5 +123,5 @@ struct DialBackdrop: View {
     }
 
     /// 内圈直径，随整体尺寸等比缩放。
-    private var inner: CGFloat { diameter * 0.74 }
+    var inner: CGFloat { diameter * 0.74 }
 }
