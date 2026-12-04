@@ -1,0 +1,9 @@
+.DS_Store
+build/
+DerivedData/
+out/
+*.xcuserstate
+xcuserdata/
+NetProbe.xcodeproj/
+Sources/NetProbe/Info.plist
+build.log
