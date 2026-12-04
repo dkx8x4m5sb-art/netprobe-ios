@@ -149,7 +149,7 @@ final class LoopbackTransport: TrafficTransport {
         return await withCheckedContinuation { (cont: CheckedContinuation<[Double]?, Never>) in
             DispatchQueue.global(qos: .userInitiated).async {
                 var out: [Double] = []
-                var payload = [UInt8](repeating: 0x5A, count: 8)
+                let payload = [UInt8](repeating: 0x5A, count: 8)
                 var buf = [UInt8](repeating: 0, count: 8)
                 for _ in 0..<max(1, samples) {
                     let t0 = MonoClock.now()

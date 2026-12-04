@@ -120,7 +120,7 @@ final class LANServerTransport: TrafficTransport {
     /// 客户端在 prepare 阶段会先发一个 1 字节探测包（小于帧头长度，不参与统计），
     /// 这里用裸 recvfrom 拿到它的地址，下行时才知道往哪打。
     private func learnPeerAddress() {
-        let buf = UnsafeMutableRawPointer.allocate(byteCount: 64, capacity: 64)
+        let buf = UnsafeMutableRawPointer.allocate(byteCount: 64, alignment: 16)
         defer { buf.deallocate() }
         for _ in 0..<30 {
             if peerBox.value != nil { return }

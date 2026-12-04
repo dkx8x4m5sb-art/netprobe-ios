@@ -6,7 +6,7 @@ import Darwin
 enum Streams {
     static func tcpWrite(fd: Int32, block: Int, stop: StopToken, sent: Counter) {
         let size = max(block, 1024)
-        let buf = UnsafeMutableRawPointer.allocate(byteCount: size, capacity: size)
+        let buf = UnsafeMutableRawPointer.allocate(byteCount: size, alignment: 16)
         defer { buf.deallocate() }
         memset(buf, 0x5A, size)
 
@@ -30,7 +30,7 @@ enum Streams {
 
     static func tcpRead(fd: Int32, stop: StopToken, recv: Counter) {
         let cap = 256 * 1024
-        let buf = UnsafeMutableRawPointer.allocate(byteCount: cap, capacity: cap)
+        let buf = UnsafeMutableRawPointer.allocate(byteCount: cap, alignment: 16)
         defer { buf.deallocate() }
 
         while !stop.isSet {
@@ -50,7 +50,7 @@ enum Streams {
     static func udpBlast(fd: Int32, dest: sockaddr_in, packetSize: Int,
                          bitsPerSecond: Double, stop: StopToken, sent: Counter) {
         let size = max(packetSize, UDPFrame.headerSize + 8)
-        let buf = UnsafeMutableRawPointer.allocate(byteCount: size, capacity: size)
+        let buf = UnsafeMutableRawPointer.allocate(byteCount: size, alignment: 16)
         defer { buf.deallocate() }
         memset(buf, 0x5A, size)
 
@@ -97,7 +97,7 @@ enum Streams {
     static func udpReceive(fd: Int32, stop: StopToken, box: UDPReportBox,
                            peer: PeerBox? = nil, echoTo: Int32? = nil) {
         let cap = 65536
-        let buf = UnsafeMutableRawPointer.allocate(byteCount: cap, capacity: cap)
+        let buf = UnsafeMutableRawPointer.allocate(byteCount: cap, alignment: 16)
         defer { buf.deallocate() }
 
         while !stop.isSet {
@@ -123,7 +123,7 @@ enum Streams {
     /// TCP 回环时延探针：8 字节读写往返。
     static func tcpEchoServer(fd: Int32, stop: StopToken) {
         let cap = 4096
-        let buf = UnsafeMutableRawPointer.allocate(byteCount: cap, capacity: cap)
+        let buf = UnsafeMutableRawPointer.allocate(byteCount: cap, alignment: 16)
         defer { buf.deallocate() }
         while !stop.isSet {
             let n = read(fd, buf, cap)
