@@ -48,6 +48,21 @@ struct ResultDetail: View {
                 }
             }
 
+            if result.isOutbound {
+                section("节点与链路") {
+                    VStack(spacing: 8) {
+                        infoRow("节点", result.nodeName ?? "—")
+                        infoRow("运营方", result.nodeCarrier ?? "—")
+                        if let c = result.connectMs {
+                            infoRow("建连", MetricFormat.ms(c))
+                        }
+                        if let l = result.probeLossPercent {
+                            infoRow("探测失败", MetricFormat.percent(l))
+                        }
+                    }
+                }
+            }
+
             section("运行环境") {
                 VStack(spacing: 8) {
                     infoRow("模式", "\(result.config.mode.short) · \(result.config.transport.title) · \(result.config.effectiveDirection.title)")
@@ -88,6 +103,10 @@ struct ResultDetail: View {
 
     private var headline: some View {
         VStack(alignment: .leading, spacing: 4) {
+            if let n = result.nodeName {
+                Text(n)
+                    .font(.subheadline.weight(.medium))
+            }
             Text(result.createdAt.formatted(date: .abbreviated, time: .standard))
                 .font(.caption)
                 .foregroundStyle(.secondary)

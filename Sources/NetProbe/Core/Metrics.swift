@@ -84,7 +84,19 @@ struct RunResult: Codable, Identifiable, Sendable {
     var appVersion: String
     var note: String?
 
+    // MARK: - 外网测速专用（旧记录里为空）
+
+    var nodeID: String?
+    var nodeName: String?
+    var nodeCarrier: String?
+    /// TCP/TLS 建连耗时中位数，毫秒
+    var connectMs: Double?
+    /// 应用层探测失败率，见 ProbeQuality 的说明
+    var probeLossPercent: Double?
+
     var mbps: Double { summary.steadyBps / 1_000_000 }
+
+    var isOutbound: Bool { config.mode.isOutbound }
 }
 
 enum MetricFormat {

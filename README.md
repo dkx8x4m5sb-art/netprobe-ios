@@ -1,27 +1,54 @@
 # NetProbe
 
-iOS 上的本地回环 / 局域网吞吐与时延测量工具。纯 Swift，无第三方依赖。
+iOS 上的网络吞吐与时延测量工具。**外网测速为主**，局域网与回环作为对照手段。纯 Swift，无第三方依赖，无统计上报。
 
-## 这个工具测什么
+## 三种口径，别混着看
 
-| 模式 | 链路 | 典型量级 | 价值 |
+| 模式 | 链路 | 典型量级 | 说明 |
 |---|---|---|---|
-| 本机回环 + TCP | 127.0.0.1，不经过无线芯片 | 数 GB/s | 给出「代码与协议栈」的上限基线 |
-| 本机回环 + UDP | 同上 | 受 `SO_RCVBUF` 限制 | 观察接收缓冲对丢包的影响 |
-| 局域网 + TCP | Wi-Fi + AP | 数十 ~ 数百 Mbps | 真实链路吞吐 |
-| 局域网 + UDP | Wi-Fi + AP | 看丢包与抖动 | 链路质量 |
+| **外网测速** | 手机 → 互联网节点 | 取决于宽带与节点 | 唯一能代表「网速」的数字 |
+| 局域网 | 手机 ↔ PC / 另一台手机 | 数十 ~ 数百 Mbps | 受 Wi-Fi 与 CPU 双重限制，与宽带无关 |
+| 本机回环 | 127.0.0.1 | 数 GB/s | 只作基线，不能当网络性能 |
 
-**回环数字不等于网络性能。** 它的作用是反证：当局域网只跑出 80 Mbps，而回环能跑 2 GB/s，瓶颈就不在你的代码里。两种模式的数字不能横向比较。
+外网节点在首页直接选，或交给自动选点。局域网与回环收在「局域网与回环测速」二级页面里——它们解决的问题不同，放在同一层容易误读。
+
+## 外网测速
+
+### 节点
+
+内置 8 个节点，覆盖中国大陆、日韩、欧洲、美国，外加 Cloudflare 的全球 Anycast 入口。
+
+节点用的是公开镜像源（Ubuntu 仓库索引文件），路径稳定、单个约 40 MB，通过 HTTP `Range` 读固定字节，不会真的传完整个文件。
+
+**只有 Cloudflare 支持上传**，镜像站是只读的。所以测上行时会自动只在支持上传的节点里挑。
+
+完整的节点清单、来源说明与自定义方法见 [docs/NODES.md](docs/NODES.md)。
+
+### 自动选点
+
+开始测速时并发探测全部节点的首字节时间，取最快的一个。方向为上/下行时，先过滤掉不支持上传的节点。
+
+手动点选节点后自动选择关闭，后续固定使用；回节点列表重新打开开关即可恢复。
+
+### 指标
+
+| 指标 | 来源 |
+|---|---|
+| 下行吞吐 | `URLSession` 每收到一段数据就累加，数的是真正落地的字节 |
+| 上行吞吐 | `didSendBodyData` 增量累加，可能含少量发送缓冲 |
+| 建连耗时 | `URLSessionTaskMetrics.connectDuration`，TCP 握手 + TLS |
+| 延迟 P50/P95 | 20 次 1 字节请求的耗时统计 |
+| 探测失败率 | 上述 20 次里超时或被拒的比例 |
+
+**「探测失败率」不是丢包率。** HTTP 跑在 TCP 上，真丢包被重传补掉了，这个数字只适合横向比较节点稳定性。口径细节见 [docs/METRICS.md](docs/METRICS.md)。
 
 ## 安装
 
-Release 里提供的是**未签名 IPA**（arm64），必须自行签名后安装：
+Release 提供的是**未签名 IPA**（arm64），必须自行签名：
 
 - Sideloadly / AltStore / TrollStore 均可
-- 免费 Apple ID 签名有效期 7 天，到期重签
-- Bundle ID 为 `com.hexi.netprobe`，签名工具里可以改
-
-首次进入局域网模式时，iOS 会弹「本地网络」授权，**必须允许**，否则所有 LAN 测试都会失败。
+- 免费 Apple ID 签名 7 天有效，到期重签
+- Bundle ID `com.hexi.netprobe`，签名工具里可改
 
 ## 自己构建
 
@@ -31,9 +58,9 @@ xcodegen generate
 open NetProbe.xcodeproj
 ```
 
-`NetProbe.xcodeproj` 和 `Info.plist` 都是 XcodeGen 的产物，不入库。改工程配置请改 `project.yml`。
+`NetProbe.xcodeproj` 与 `Info.plist` 都是 XcodeGen 产物，不入库。改配置请改 `project.yml`。
 
-命令行构建未签名 IPA：
+命令行出未签名 IPA：
 
 ```bash
 xcodebuild -project NetProbe.xcodeproj -scheme NetProbe \
@@ -42,57 +69,60 @@ xcodebuild -project NetProbe.xcodeproj -scheme NetProbe \
   CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
 ```
 
-CI（`.github/workflows/build.yml`）会自动完成上述流程并发布到 Release；构建失败时会把错误日志提交到 `ci/last-failure.log`。
+CI（`.github/workflows/build.yml`）会自动完成构建并发布到 Release；失败时把日志提交到 `ci/last-failure.log`。
 
 ## 局域网对端
 
-### 方式一：PC / Mac 跑 Python 脚本
+### PC / Mac
 
 ```bash
-python3 tools/peer_server.py            # 默认监听 5201
+python3 tools/peer_server.py            # 默认 5201
 python3 tools/peer_server.py --port 6000
 ```
 
-启动后会打印本机 IP，把它和端口填进 App。脚本可连续接受多次测试，每次结束会打印收/发字节数、丢包率与抖动。
+启动后打印本机 IP，填进 App。可连续接受多次测试，每次结束打印收发字节、丢包率与抖动。
 
-### 方式二：另一台 iPhone 作服务端
+### 另一台 iPhone
 
-A 机选「局域网（本机作服务端）」，B 机选「局域网（本机作客户端）」并填 A 的 IP。
+A 机选「局域网（本机作服务端）」，B 机选客户端并填 A 的 IP。服务端最多等待 60 秒。
 
-服务端模式下，本机最多等待 60 秒让对端连入。
-
-## 参数怎么选
+## 参数
 
 | 参数 | 建议 |
 |---|---|
-| 并发流 | Wi-Fi 下苹果设备单流常先撞 CPU 上限，**先用 4 流**，再试 1 流对比 |
-| 块大小 | 测带宽用 64 KB ~ 256 KB；测小包能力用 1~4 KB |
-| 时长 | 至少 10 s。5 s 以内受 TCP 慢启动影响严重 |
-| 预热 | 默认 2 s，统计时剔除，避免把慢启动算进成绩 |
-| UDP 速率 | 不超过链路上限的 80%。不限速模式测的是缓冲区而非链路 |
-| 收发缓冲 | 回环 UDP 跑不满时，把接收缓冲调到 4 MB 再看 |
+| 并发连接 | 外网建议 4；Wi-Fi 下单流常先撞 CPU 上限 |
+| 时长 | 至少 10 s，5 s 以内受 TCP 慢启动影响严重 |
+| 预热 | 默认 2 s，统计时剔除 |
+| 块大小（LAN） | 测带宽 64–256 KB，测小包 1–4 KB |
+| UDP 速率 | 不超过链路上限 80%，不限速测的是缓冲区 |
 
 ## 结果口径
 
-- **接收端统计**：下行测试本机就是接收端，数字可信
-- **发送端统计**：上行测试本机只在发送，`send()` 返回只代表写进内核缓冲，会虚高一个缓冲区；界面会标注「发送侧参考值」，最终数字来自对端回传
-- **TCP 无抖动指标**：TCP 有重传，抖动没有物理意义，只报 RTT 的 P50/P95
-- **UDP 抖动**按 RFC 3550 计算，只依赖相邻包时延差，不需要两端时钟同步
+- **下行**：本机是接收端，字节数直接可信
+- **上行**：外网按已发送字节统计，可能略偏高；局域网由对端回传
+- **TCP 无抖动指标**：有重传，抖动没有物理意义，只报 RTT 分位
+- **UDP 抖动**：RFC 3550 滑动平均，只依赖相邻包时差，无需两端时钟同步
 
 ## 目录结构
 
 ```
 project.yml                 XcodeGen 工程定义
 Sources/NetProbe/
-  Core/                     引擎：socket、收发循环、统计、三种 Transport
+  Core/                     引擎：节点、选点、HTTP 打流、socket、统计
   UI/                       SwiftUI 界面
-tools/peer_server.py        PC/Mac 对端
-.github/workflows/build.yml 未签名 IPA 构建流水线
+docs/
+  NODES.md                  节点来源、选点规则、自定义方法
+  METRICS.md                指标口径与判读
+  TESTING.md                验证步骤与常见问题
+tools/peer_server.py        PC/Mac 局域网对端
+.github/workflows/build.yml 未签名 IPA 流水线
 ```
 
 ## 已知限制
 
-- 后台不能持续打流，测试期间必须前台，工具已自动禁止息屏
-- 服务端模式无法测量 RTT（本机只被动应答 ping）
-- UDP 不支持双向：两端同时打流时丢包无法归因
+- **运营商节点没有内置**：省级测速站无公开 API，需要用自定义节点补
+- 后台不能持续打流，测试期间必须前台（已自动禁止息屏）
+- 外网测速会消耗蜂窝流量，10 秒千兆测试可能超过 1 GB
 - 跨设备、跨时间的数字没有可比性，请连同机型与热状态一起记录
+- 服务端模式无法测 RTT（本机只被动应答）
+- UDP 不支持双向：两端同时打流时丢包无法归因

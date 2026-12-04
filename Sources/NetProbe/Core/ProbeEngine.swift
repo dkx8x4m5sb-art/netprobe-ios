@@ -26,6 +26,8 @@ final class ProbeEngine {
     private(set) var errorText: String?
     private(set) var statusText: String = ""
     private(set) var runningConfig: TestConfig?
+    /// 外网模式下实际使用的节点，结果里要带上
+    private(set) var activeNode: SpeedNode?
 
     private var transport: TrafficTransport?
     private var cancelRequested = false
@@ -58,13 +60,14 @@ final class ProbeEngine {
         errorText = nil
         statusText = ""
         runningConfig = nil
+        activeNode = nil
     }
 
     func cancel() {
         cancelRequested = true
     }
 
-    func start(_ config: TestConfig) {
+    func start(_ config: TestConfig, node: SpeedNode? = nil) {
         if phase == .preparing || phase == .running { return }
         reset()
         runningConfig = config
@@ -72,6 +75,14 @@ final class ProbeEngine {
 
         let t: TrafficTransport
         switch config.mode {
+        case .outbound:
+            guard let node else {
+                errorText = "没有可用的测速节点，请先在设置里检查节点列表"
+                phase = .failed
+                return
+            }
+            activeNode = node
+            t = OutboundTransport(config: config, node: node)
         case .loopback: t = LoopbackTransport(config: config)
         case .lanClient: t = LANClientTransport(config: config)
         case .lanServer: t = LANServerTransport(config: config)
@@ -86,7 +97,14 @@ final class ProbeEngine {
     private func run(config: TestConfig, transport t: TrafficTransport) async {
         let cpuStart = ProcessCPU.totalSeconds()
         phase = .preparing
-        statusText = config.mode == .lanServer ? "等待对端连入…" : "建立连接…"
+        switch config.mode {
+        case .lanServer:
+            statusText = "等待对端连入…"
+        case .outbound:
+            statusText = activeNode.map { "连接 \($0.name)…" } ?? "连接节点…"
+        default:
+            statusText = "建立连接…"
+        }
 
         do {
             try await t.prepare()
@@ -150,6 +168,7 @@ final class ProbeEngine {
         _ = try? await onBackground { () -> Void in t.endTraffic() }
         let authoritative = t.finalBytes
         let udp = t.udpReport
+        let quality = t.quality
         let rttSamples = await t.measureRTT(samples: 20)
         let cpuSeconds = ProcessCPU.totalSeconds() - cpuStart
 
@@ -158,6 +177,7 @@ final class ProbeEngine {
                                    totalBytes: authoritative, seconds: measuredSeconds,
                                    atReceiver: atReceiver)
 
+        let node = activeNode
         let result = RunResult(
             config: config,
             totalBytes: authoritative,
@@ -173,7 +193,12 @@ final class ProbeEngine {
             deviceModel: Self.machineIdentifier(),
             osVersion: UIDevice.current.systemVersion,
             appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?",
-            note: atReceiver ? nil : "上行方向由对端统计，本机曲线为发送侧参考值"
+            note: noteText(config: config, atReceiver: atReceiver),
+            nodeID: config.mode.isOutbound ? node?.id : nil,
+            nodeName: config.mode.isOutbound ? node?.name : nil,
+            nodeCarrier: config.mode.isOutbound ? node?.carrier : nil,
+            connectMs: quality?.connectMs,
+            probeLossPercent: quality.map { $0.lossPercent }
         )
 
         self.result = result
@@ -184,6 +209,14 @@ final class ProbeEngine {
 
         t.cleanup()
         transport = nil
+    }
+
+    private func noteText(config: TestConfig, atReceiver: Bool) -> String? {
+        if atReceiver { return nil }
+        if config.mode.isOutbound {
+            return "上行按本机已发出字节统计，可能含少量尚在发送缓冲中的数据"
+        }
+        return "上行方向由对端统计，本机曲线为发送侧参考值"
     }
 
     private func buildSummary(config: TestConfig, samples: [Sample],

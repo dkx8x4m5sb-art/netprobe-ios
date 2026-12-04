@@ -41,3 +41,5 @@ targets:
           - arm64
         NSLocalNetworkUsageDescription: 局域网测速需要访问本地网络中的对端设备，用于收发测试流量。
         ITSAppUsesNonExemptEncryption: false
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true

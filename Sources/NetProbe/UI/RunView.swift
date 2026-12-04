@@ -3,6 +3,7 @@ import UIKit
 
 struct RunView: View {
     let config: TestConfig
+    let node: SpeedNode?
 
     @Environment(\.dismiss) private var dismiss
     @Environment(HistoryStore.self) private var history
@@ -63,7 +64,7 @@ struct RunView: View {
         .interactiveDismissDisabled(engine.phase == .running || engine.phase == .preparing)
         .onAppear {
             UIApplication.shared.isIdleTimerDisabled = true
-            engine.start(config)
+            engine.start(config, node: node)
         }
         .onDisappear {
             UIApplication.shared.isIdleTimerDisabled = false
@@ -81,7 +82,11 @@ struct RunView: View {
         switch engine.phase {
         case .finished: return "测试结果"
         case .failed: return "测试失败"
-        default: return "\(config.mode.short) · \(config.transport.title)"
+        default:
+            if config.mode.isOutbound {
+                return node?.name ?? "外网测速"
+            }
+            return "\(config.mode.short) · \(config.transport.title)"
         }
     }
 }

@@ -1,0 +1,208 @@
+import Foundation
+
+/// 节点所属区域。分组的顺序即是界面里的展示顺序。
+enum NodeRegion: String, Codable, CaseIterable, Identifiable, Sendable {
+    case mainland
+    case hkmo
+    case asia
+    case europe
+    case america
+    case global
+    case custom
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .mainland: return "中国大陆"
+        case .hkmo: return "中国港澳台"
+        case .asia: return "亚太其他"
+        case .europe: return "欧洲"
+        case .america: return "美洲"
+        case .global: return "全球（Anycast）"
+        case .custom: return "自定义"
+        }
+    }
+
+    var order: Int {
+        switch self {
+        case .mainland: return 0
+        case .hkmo: return 1
+        case .asia: return 2
+        case .europe: return 3
+        case .america: return 4
+        case .global: return 5
+        case .custom: return 6
+        }
+    }
+}
+
+/// 一个可测速的端点。
+///
+/// 下载地址支持两种取数方式：
+/// - URL 里含 `{bytes}` 占位符（Cloudflare 这种按参数返回定长数据）；
+/// - 不含占位符时改用 HTTP `Range` 请求，读满指定字节即断开，
+///   这样任意大文件都能当测速源，不必真的把 40 MB 传完。
+struct SpeedNode: Codable, Identifiable, Hashable, Sendable {
+    var id: String
+    var name: String
+    var region: NodeRegion
+    /// 运营方或 ISP 名称，界面上作为副标题
+    var carrier: String
+    var downloadURL: String
+    /// 上传端点；为空表示该节点只能测下行
+    var uploadURL: String?
+    /// 延迟探测地址，通常是一个极小的响应
+    var latencyURL: String
+    var note: String?
+    var builtin: Bool = false
+
+    var supportsUpload: Bool {
+        guard let u = uploadURL else { return false }
+        return !u.isEmpty
+    }
+
+    /// 把模板里的 `{bytes}` 换成实际字节数。
+    func downloadRequestURL(bytes: Int) -> URL? {
+        Self.makeURL(downloadURL, bytes: bytes)
+    }
+
+    func uploadRequestURL() -> URL? {
+        guard let u = uploadURL, !u.isEmpty else { return nil }
+        return Self.makeURL(u, bytes: 0)
+    }
+
+    var latencyRequestURL: URL? {
+        Self.makeURL(latencyURL, bytes: 1)
+    }
+
+    /// 下载地址是否为参数式（而非 Range 式）。
+    var usesByteParameter: Bool { downloadURL.contains("{bytes}") }
+
+    private static func makeURL(_ template: String, bytes: Int) -> URL? {
+        let s = template.replacingOccurrences(of: "{bytes}", with: String(max(0, bytes)))
+        guard let u = URL(string: s), let scheme = u.scheme?.lowercased(),
+              scheme == "https" || scheme == "http" else { return nil }
+        return u
+    }
+}
+
+/// 内置节点清单。
+///
+/// 选点原则：只用**路径长期稳定**的公开资源，避免把某个版本号写死导致几个月后全变死链。
+/// 镜像站统一用 Ubuntu 仓库的标准索引文件 `ls-lR.gz`（约 40 MB，多年不变），
+/// 通过 Range 请求读固定字节，既快又能反映真实带宽。
+enum BuiltinNodes {
+    static let all: [SpeedNode] = mainland + asia + europe + america + global
+
+    private static let mainland: [SpeedNode] = [
+        SpeedNode(
+            id: "aliyun-cn",
+            name: "阿里云 · 北京",
+            region: .mainland,
+            carrier: "阿里云",
+            downloadURL: "https://mirrors.aliyun.com/ubuntu/ls-lR.gz",
+            uploadURL: nil,
+            latencyURL: "https://mirrors.aliyun.com/ubuntu/ls-lR.gz",
+            note: "公共镜像源，仅测下行",
+            builtin: true),
+        SpeedNode(
+            id: "tencent-cn",
+            name: "腾讯云 · 上海",
+            region: .mainland,
+            carrier: "腾讯云",
+            downloadURL: "https://mirrors.cloud.tencent.com/ubuntu/ls-lR.gz",
+            uploadURL: nil,
+            latencyURL: "https://mirrors.cloud.tencent.com/ubuntu/ls-lR.gz",
+            note: "公共镜像源，仅测下行",
+            builtin: true),
+        SpeedNode(
+            id: "huawei-cn",
+            name: "华为云 · 北京",
+            region: .mainland,
+            carrier: "华为云",
+            downloadURL: "https://mirrors.huaweicloud.com/ubuntu/ls-lR.gz",
+            uploadURL: nil,
+            latencyURL: "https://mirrors.huaweicloud.com/ubuntu/ls-lR.gz",
+            note: "公共镜像源，仅测下行",
+            builtin: true),
+    ]
+
+    private static let asia: [SpeedNode] = [
+        SpeedNode(
+            id: "jaist-jp",
+            name: "JAIST · 日本石川",
+            region: .asia,
+            carrier: "JAIST",
+            downloadURL: "https://ftp.jaist.ac.jp/pub/Linux/ubuntu/ls-lR.gz",
+            uploadURL: nil,
+            latencyURL: "https://ftp.jaist.ac.jp/pub/Linux/ubuntu/ls-lR.gz",
+            note: "公共镜像源，仅测下行",
+            builtin: true),
+        SpeedNode(
+            id: "kaist-kr",
+            name: "KAIST · 韩国大田",
+            region: .asia,
+            carrier: "KAIST",
+            downloadURL: "https://ftp.kaist.ac.kr/ubuntu/ls-lR.gz",
+            uploadURL: nil,
+            latencyURL: "https://ftp.kaist.ac.kr/ubuntu/ls-lR.gz",
+            note: "公共镜像源，仅测下行",
+            builtin: true),
+    ]
+
+    private static let europe: [SpeedNode] = [
+        SpeedNode(
+            id: "fau-de",
+            name: "FAU · 德国埃尔朗根",
+            region: .europe,
+            carrier: "Friedrich-Alexander-Universität",
+            downloadURL: "https://ftp.fau.de/ubuntu/ls-lR.gz",
+            uploadURL: nil,
+            latencyURL: "https://ftp.fau.de/ubuntu/ls-lR.gz",
+            note: "公共镜像源，仅测下行",
+            builtin: true),
+    ]
+
+    private static let america: [SpeedNode] = [
+        SpeedNode(
+            id: "kernel-us",
+            name: "Kernel.org · 美国",
+            region: .america,
+            carrier: "Kernel.org",
+            downloadURL: "https://mirrors.kernel.org/ubuntu/ls-lR.gz",
+            uploadURL: nil,
+            latencyURL: "https://mirrors.kernel.org/ubuntu/ls-lR.gz",
+            note: "公共镜像源，仅测下行",
+            builtin: true),
+    ]
+
+    private static let global: [SpeedNode] = [
+        SpeedNode(
+            id: "cloudflare-anycast",
+            name: "Cloudflare · 就近接入",
+            region: .global,
+            carrier: "Cloudflare",
+            downloadURL: "https://speed.cloudflare.com/__down?bytes={bytes}",
+            uploadURL: "https://speed.cloudflare.com/__up",
+            latencyURL: "https://speed.cloudflare.com/__down?bytes=1",
+            note: "Anycast，自动落到最近的边缘节点；支持上下行",
+            builtin: true),
+    ]
+
+    /// 自定义节点导入模板，供文档和设置页展示。
+    static let importTemplate = """
+    [
+      {
+        "id": "my-node-1",
+        "name": "我的 VPS",
+        "region": "custom",
+        "carrier": "自建",
+        "downloadURL": "https://example.com/100mb.bin",
+        "uploadURL": "https://example.com/upload",
+        "latencyURL": "https://example.com/1kb.bin",
+        "note": "自建节点"
+      }
+    ]
+    """
+}

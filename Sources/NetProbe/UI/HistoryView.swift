@@ -47,12 +47,13 @@ struct HistoryView: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
-                    Text(r.config.mode.short)
+                    Text(r.isOutbound ? "外网" : r.config.mode.short)
                         .font(.footnote.weight(.medium))
                     Text("·").foregroundStyle(.tertiary)
-                    Text(r.config.transport.title)
+                    Text(r.isOutbound ? (r.nodeName ?? "—") : r.config.transport.title)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+                        .lineLimit(1)
                     Text(r.config.effectiveDirection.arrow)
                         .font(.footnote)
                         .foregroundStyle(.secondary)

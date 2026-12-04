@@ -160,6 +160,22 @@ final class PeerBox {
     }
 }
 
+/// 只有外网模式才有的一组质量指标。
+///
+/// `failures` 是延迟探测里超时或被拒的次数占比，属于**应用层**观测：
+/// HTTP 跑在 TCP 上，真丢包会被重传掩盖，所以这里的数字比链路丢包率偏低，
+/// 用来横向比较节点质量可以，不能当成物理层丢包。
+struct ProbeQuality: Sendable {
+    let attempts: Int
+    let failures: Int
+    let connectMs: Double?
+
+    var lossPercent: Double {
+        guard attempts > 0 else { return 0 }
+        return Double(failures) / Double(attempts) * 100
+    }
+}
+
 protocol TrafficTransport: AnyObject {
     /// 运行中可读的最佳估计（回环与接收侧准确；发送侧含未上链路的缓冲）
     var liveBytes: Int { get }
@@ -167,6 +183,7 @@ protocol TrafficTransport: AnyObject {
     var finalBytes: Int { get }
     var liveIsSenderSide: Bool { get }
     var udpReport: UDPReport? { get }
+    var quality: ProbeQuality? { get }
 
     func prepare() async throws
     func beginTraffic() throws
@@ -178,6 +195,7 @@ protocol TrafficTransport: AnyObject {
 extension TrafficTransport {
     var liveIsSenderSide: Bool { false }
     var udpReport: UDPReport? { nil }
+    var quality: ProbeQuality? { nil }
 }
 
 /// 把阻塞式准备工作挪到后台线程，避免卡住主线程（LAN 连接最长等 5s）。
