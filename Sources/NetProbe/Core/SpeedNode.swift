@@ -40,6 +40,14 @@ enum NodeRegion: String, Codable, CaseIterable, Identifiable, Sendable {
     }
 }
 
+/// 统一请求头。
+///
+/// 内置镜像站与 Ookla 节点都按 UA 做过过滤：给个普通浏览器 UA 最省事，
+/// 用 URLSession 的默认值（NetProbe/1.0 CFNetwork/…）容易被当成爬虫拒掉。
+enum HTTPHeaders {
+    static let browserUA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
+}
+
 /// 一个可测速的端点。
 ///
 /// 下载地址支持两种取数方式：

@@ -19,6 +19,7 @@ enum NodeSelector {
         req.timeoutInterval = timeout
         req.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
         req.setValue("bytes=0-0", forHTTPHeaderField: "Range")
+        req.setValue(HTTPHeaders.browserUA, forHTTPHeaderField: "User-Agent")
 
         let cfg = URLSessionConfiguration.ephemeral
         cfg.timeoutIntervalForRequest = timeout

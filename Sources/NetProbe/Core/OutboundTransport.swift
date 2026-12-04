@@ -183,6 +183,7 @@ final class OutboundTransport: TrafficTransport {
         req.httpMethod = "GET"
         req.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
         req.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
+        req.setValue(HTTPHeaders.browserUA, forHTTPHeaderField: "User-Agent")
         if !node.usesByteParameter {
             req.setValue("bytes=0-\(chunkBytes - 1)", forHTTPHeaderField: "Range")
         }
@@ -198,6 +199,7 @@ final class OutboundTransport: TrafficTransport {
         req.httpMethod = "POST"
         req.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
         req.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
+        req.setValue(HTTPHeaders.browserUA, forHTTPHeaderField: "User-Agent")
         let t = session.uploadTask(with: req, from: uploadBody)
         t.taskDescription = "upload"
         lock.lock(); tasks.append(t); lock.unlock()
@@ -247,6 +249,7 @@ final class OutboundTransport: TrafficTransport {
             req.httpMethod = "GET"
             req.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
             req.setValue("bytes=0-0", forHTTPHeaderField: "Range")
+            req.setValue(HTTPHeaders.browserUA, forHTTPHeaderField: "User-Agent")
             let t0 = MonoClock.now()
             do {
                 let (_, resp) = try await s.data(for: req)
