@@ -103,6 +103,12 @@ A 机选「局域网（本机作服务端）」，B 机选客户端并填 A 的 
 - **TCP 无抖动指标**：有重传，抖动没有物理意义，只报 RTT 分位
 - **UDP 抖动**：RFC 3550 滑动平均，只依赖相邻包时差，无需两端时钟同步
 
+## 读数呈现
+
+实时读数用系统接口 `ContentTransition.numericText(value:)`（iOS 17+）实现上下滚动：新旧值之差决定滚向，数值变大向上、变小向下，进位时整列一起滚。数字用等宽字形，避免文字宽度跳动。
+
+模糊不是系统的一部分。苹果在 iOS 18 才开放逐字形渲染的 `TextRenderer`（可在 `GraphicsContext` 上 `addFilter(.blur)` 逐个 run slice 处理），本项目最低支持 iOS 17，所以用「随变化幅度衰减的外层模糊」近似动感，幅度上限 2.4 pt，稳态时会收回 0，不会让读数长期发虚。详见 `Sources/NetProbe/UI/RollingNumber.swift` 的注释。
+
 ## 目录结构
 
 ```

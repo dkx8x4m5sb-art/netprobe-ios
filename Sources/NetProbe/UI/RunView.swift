@@ -96,26 +96,62 @@ private struct LiveBody: View {
     let config: TestConfig
     var onStop: () -> Void
 
+    private var directionTitle: String {
+        guard config.mode.isOutbound else { return "实时吞吐" }
+        switch config.effectiveDirection {
+        case .download: return "下载"
+        case .upload: return "上传"
+        case .bidirectional: return "双向"
+        }
+    }
+
+    private var directionSymbol: String {
+        switch config.effectiveDirection {
+        case .download: return "arrow.down"
+        case .upload: return "arrow.up"
+        case .bidirectional: return "arrow.up.arrow.down"
+        }
+    }
+
     var body: some View {
         VStack(spacing: 0) {
-            VStack(spacing: 6) {
-                Text(engine.phase == .running ? "实时吞吐" : "准备中")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+            ZStack {
+                DialBackdrop(active: engine.phase == .running, diameter: 228)
 
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(engine.phase == .preparing
-                         ? "—"
-                         : MetricFormat.mbpsValue(engine.currentBps))
-                        .font(.system(size: 62, weight: .semibold, design: .rounded))
-                        .monospacedDigit()
-                        .contentTransition(.numericText())
-                    Text(engine.phase == .preparing ? "" : "Mbps")
-                        .font(.title3)
+                VStack(spacing: 0) {
+                    Text(directionTitle)
+                        .font(.headline)
+                        .foregroundStyle(.primary)
+                        .padding(.bottom, 4)
+
+                    if engine.phase == .preparing {
+                        Text("—")
+                            .font(.system(size: 56, weight: .bold, design: .rounded))
+                            .foregroundStyle(.secondary)
+                            .frame(height: 66)
+                    } else {
+                        RollingNumber(value: engine.currentBps / 1_000_000, size: 56)
+                            .frame(height: 66)
+                    }
+
+                    Text("Mbps")
+                        .font(.system(size: 16, weight: .medium, design: .rounded))
                         .foregroundStyle(.secondary)
-                }
-                .frame(height: 76)
+                        .padding(.top, 2)
 
+                    Image(systemName: directionSymbol)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(Color.accentColor)
+                        .frame(width: 28, height: 28)
+                        .background {
+                            Circle().stroke(Color.accentColor.opacity(0.40), lineWidth: 1.4)
+                        }
+                        .padding(.top, 9)
+                }
+            }
+            .padding(.top, 2)
+
+            Group {
                 if engine.phase == .preparing {
                     Text(engine.statusText)
                         .font(.footnote)
@@ -126,12 +162,13 @@ private struct LiveBody: View {
                         .foregroundStyle(.orange)
                 }
             }
-            .padding(.top, 12)
+            .frame(height: 16)
+            .padding(.top, 6)
 
             Sparkline(samples: engine.samples)
-                .frame(height: 150)
+                .frame(height: 112)
                 .padding(.horizontal, 16)
-                .padding(.vertical, 10)
+                .padding(.vertical, 8)
 
             ProgressView(value: engine.progress)
                 .tint(.accentColor)
@@ -162,7 +199,7 @@ private struct LiveBody: View {
                 }
             }
             .padding(.horizontal, 20)
-            .padding(.top, 18)
+            .padding(.top, 12)
 
             Spacer(minLength: 10)
 
