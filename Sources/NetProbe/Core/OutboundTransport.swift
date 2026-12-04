@@ -38,8 +38,14 @@ final class OutboundDelegate: NSObject, URLSessionDataDelegate, @unchecked Senda
 
     func urlSession(_ session: URLSession, task: URLSessionTask,
                     didFinishCollecting metrics: URLSessionTaskMetrics) {
-        if let t = metrics.transactionMetrics.last, t.connectDuration > 0 {
-            onConnect?(t.connectDuration * 1000)
+        // TransactionMetrics 没有现成的“连接耗时”字段，用起止时间相减。
+        // 连接被复用时这两个日期为 nil，属于正常情况，跳过即可。
+        guard let t = metrics.transactionMetrics.last,
+              let start = t.connectStartDate,
+              let end = t.connectEndDate else { return }
+        let ms = end.timeIntervalSince(start) * 1000
+        if ms.isFinite && ms > 0 {
+            onConnect?(ms)
         }
     }
 

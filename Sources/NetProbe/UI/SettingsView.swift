@@ -120,7 +120,7 @@ struct SettingsView: View {
             RuleBlock(
                 title: "建连耗时",
                 lines: [
-                    "取自 `URLSessionTaskMetrics.connectDuration`，是 TCP 握手加 TLS 协商的时间，不含 DNS。",
+                    "取自 `URLSessionTaskMetrics` 里 `connectStartDate` 到 `connectEndDate` 的间隔，是 TCP 握手加 TLS 协商的时间，不含 DNS。",
                     "数值偏大通常意味着节点路由绕行或链路拥塞，和带宽高低是两回事。"
                 ])
 

@@ -129,7 +129,7 @@ struct NodePickerView: View {
 
                 if !autoSelect && selectedID == node.id {
                     Image(systemName: "checkmark")
-                        .foregroundStyle(.accentColor)
+                        .foregroundStyle(Color.accentColor)
                 }
             }
         }

@@ -23,9 +23,9 @@
 
 ## 建连耗时
 
-取自 `URLSessionTaskMetrics.transactionMetrics.last?.connectDuration`，单位毫秒，取所有连接的中位数。
+取自 `URLSessionTaskMetrics.transactionMetrics.last` 的 `connectStartDate` 到 `connectEndDate` 的间隔，单位毫秒，取所有连接的中位数。
 
-它包含 TCP 三次握手与 TLS 协商，**不含 DNS 解析**（DNS 在 `domainLookupDuration` 里单独计）。数值偏大通常说明路由绕行或链路拥塞，与带宽高低是两个独立维度。
+它包含 TCP 三次握手与 TLS 协商，**不含 DNS 解析**（DNS 在 `domainLookupStartDate`–`domainLookupEndDate` 里单独计）。连接被复用时这两个日期为 `nil`，该次不记录。数值偏大通常说明路由绕行或链路拥塞，与带宽高低是两个独立维度。
 
 ## 「探测失败率」不是丢包率
 
