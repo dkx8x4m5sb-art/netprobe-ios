@@ -88,10 +88,33 @@ struct SpeedNode: Codable, Identifiable, Hashable, Sendable {
 }
 
 /// 内置节点清单。
-///
 /// 选点原则：只用**路径长期稳定**的公开资源，避免把某个版本号写死导致几个月后全变死链。
 /// 镜像站统一用 Ubuntu 仓库的标准索引文件 `ls-lR.gz`（约 40 MB，多年不变），
 /// 通过 Range 请求读固定字节，既快又能反映真实带宽。
+extension SpeedNode {
+    enum CodingKeys: String, CodingKey {
+        case id, name, region, carrier
+        case downloadURL, uploadURL, latencyURL
+        case note, builtin
+    }
+
+    /// 手写解码：导入模板里通常不写 `builtin` 与 `region`，
+    /// 用合成解码会因缺键直接失败；这里全部按「缺失即默认」处理。
+    /// `region` 遇到无法识别的值时退回 `.custom`，不因为一个字段写错就让整批导入失败。
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(String.self, forKey: .id) ?? ""
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
+        region = (try? c.decode(NodeRegion.self, forKey: .region)) ?? .custom
+        carrier = try c.decodeIfPresent(String.self, forKey: .carrier) ?? ""
+        downloadURL = try c.decodeIfPresent(String.self, forKey: .downloadURL) ?? ""
+        uploadURL = try c.decodeIfPresent(String.self, forKey: .uploadURL)
+        latencyURL = try c.decodeIfPresent(String.self, forKey: .latencyURL) ?? ""
+        note = try c.decodeIfPresent(String.self, forKey: .note)
+        builtin = try c.decodeIfPresent(Bool.self, forKey: .builtin) ?? false
+    }
+}
+
 enum BuiltinNodes {
     static let all: [SpeedNode] = mainland + asia + europe + america + global
 
