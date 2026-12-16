@@ -90,11 +90,33 @@ struct SpeedNode: Codable, Identifiable, Hashable, Sendable {
     /// 下载地址是否为参数式（而非 Range 式）。
     var usesByteParameter: Bool { downloadURL.contains("{bytes}") }
 
+    /// 节点目录入库前的轻量校验。
+    ///
+    /// `{bytes}` 只替换为 0 后再交给 URL 校验，避免占位符让合法地址被误判。
+    var hasValidEndpoints: Bool {
+        guard hasValidHTTPURL(downloadURL) else { return false }
+        if let uploadURL, !uploadURL.isEmpty {
+            guard hasValidHTTPURL(uploadURL) else { return false }
+        }
+        if !latencyURL.isEmpty {
+            guard hasValidHTTPURL(latencyURL) else { return false }
+        }
+        return true
+    }
+
     private static func makeURL(_ template: String, bytes: Int) -> URL? {
         let s = template.replacingOccurrences(of: "{bytes}", with: String(max(0, bytes)))
         guard let u = URL(string: s), let scheme = u.scheme?.lowercased(),
               scheme == "https" || scheme == "http" else { return nil }
         return u
+    }
+
+    private func hasValidHTTPURL(_ template: String) -> Bool {
+        let trimmed = template.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return false }
+        guard let u = Self.makeURL(trimmed, bytes: 0),
+              let host = u.host, !host.isEmpty else { return false }
+        return true
     }
 }
 

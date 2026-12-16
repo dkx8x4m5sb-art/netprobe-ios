@@ -46,7 +46,7 @@ struct SettingsView: View {
             docsSection
 
             Section {
-                LabeledContent("内置节点", value: "\(BuiltinNodes.all.count) 个")
+                LabeledContent("国际内置节点", value: "\(BuiltinNodes.all.count) 个")
                 LabeledContent("运营商节点", value: "\(catalog.carrierNodes.count) 个")
                 LabeledContent("自定义节点", value: "\(catalog.customNodes.count) 个")
                 LabeledContent("版本", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?")

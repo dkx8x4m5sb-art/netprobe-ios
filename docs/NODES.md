@@ -140,6 +140,7 @@ https://example.com/100mb.bin
 - `region`：`mainland` / `hkmo` / `asia` / `europe` / `america` / `global` / `custom`
 - `note`：可选备注
 - 导入时逐条校验，非法条目（名称空、地址不是 http/https、ID 重复）会被跳过，最后提示成功条数
+- 上传地址和延迟探测地址如果填写，也会按 http/https 与主机名有效性校验；无效条目不会进入目录
 
 导出的 JSON 只包含自定义节点，可以备份或分享给他人。
 
