@@ -118,17 +118,35 @@ A 机选「局域网（本机作服务端）」，B 机选客户端并填 A 的 
 
 详见 `Sources/NetProbe/UI/RollingNumber.swift` 的注释。
 
+## 图标
+
+图标是程序化渲染的，不依赖外部素材，浅色 / 深色两套共用同一套几何与光照模型：
+
+- 主体：一块有厚度的玻璃切片，边缘倒角产生折射与色散，表面叠加菲涅尔反射、弯月形环境光带与细亮切边
+- 图案：速度表弧、刻度、指针与轴心，与测速页的 `DialBackdrop` 同一视觉语言
+- 浅色模式：亮蓝渐变背景 + 通透玻璃；深色模式：低亮度深蓝背景 + 深色玻璃 + 增强的边缘高光
+- 输出 1024 × 1024 RGB PNG（无圆角、无文字、无 alpha），作为 `AppIcon` 的默认与 `luminosity=dark` 变体编进 `Assets.car`
+
+源图见 `design/icon-light.png`、`design/icon-dark.png`，重新生成：
+
+```bash
+python3 tools/make_icon.py design       # 需要 numpy、Pillow、scipy
+```
+
 ## 目录结构
 
 ```
 project.yml                 XcodeGen 工程定义
 Sources/NetProbe/
+  Assets.xcassets/          AppIcon（Light / Dark）
   Core/                     引擎：节点、选点、HTTP 打流、socket、统计
   UI/                       SwiftUI 界面
+design/                     图标设计稿（1024 PNG）
 docs/
   NODES.md                  节点来源、选点规则、自定义方法
   METRICS.md                指标口径与判读
   TESTING.md                验证步骤与常见问题
+tools/make_icon.py          图标生成脚本
 tools/peer_server.py        PC/Mac 局域网对端
 .github/workflows/build.yml 未签名 IPA 流水线
 ```
