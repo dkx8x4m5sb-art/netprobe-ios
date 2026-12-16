@@ -43,3 +43,14 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
+  NetProbeTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests/NetProbeTests
+    dependencies:
+      - target: NetProbe
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.hexi.netprobe.tests
+        GENERATE_INFOPLIST_FILE: YES

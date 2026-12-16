@@ -29,7 +29,9 @@ final class NodeCatalog {
         loadCarriers()
     }
 
-    var allNodes: [SpeedNode] { BuiltinNodes.all + carrierNodes + customNodes }
+    var allNodes: [SpeedNode] {
+        (BuiltinNodes.all + carrierNodes + customNodes).filter(\.hasValidEndpoints)
+    }
 
     var grouped: [NodeGroup] {
         Dictionary(grouping: allNodes, by: \.region)
@@ -55,9 +57,18 @@ final class NodeCatalog {
             lastError = "节点名称不能为空"
             return false
         }
-        guard let first = URL(string: node.downloadURL.replacingOccurrences(of: "{bytes}", with: "0")),
-              let scheme = first.scheme?.lowercased(), scheme == "https" || scheme == "http" else {
+        guard node.downloadRequestURL(bytes: 0) != nil else {
             lastError = "下载地址必须是 http 或 https"
+            return false
+        }
+        if let upload = node.uploadURL,
+           !upload.isEmpty,
+           node.uploadRequestURL() == nil {
+            lastError = "上传地址必须是有效的 http 或 https 地址"
+            return false
+        }
+        if !node.latencyURL.isEmpty, node.latencyRequestURL == nil {
+            lastError = "延迟探测地址必须是有效的 http 或 https 地址"
             return false
         }
         guard !allNodes.contains(where: { $0.id == node.id }) else {
@@ -67,6 +78,11 @@ final class NodeCatalog {
 
         var n = node
         n.builtin = false
+        n.name = trimmed
+        n.downloadURL = n.downloadURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        n.uploadURL = n.uploadURL?.trimmingCharacters(in: .whitespacesAndNewlines)
+        n.latencyURL = n.latencyURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        if n.latencyURL.isEmpty { n.latencyURL = n.downloadURL }
         customNodes.append(n)
         save()
         lastError = nil
@@ -98,11 +114,14 @@ final class NodeCatalog {
         for var n in raw {
             let name = n.name.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !name.isEmpty else { continue }
-            guard let u = URL(string: n.downloadURL.replacingOccurrences(of: "{bytes}", with: "0")),
-                  let scheme = u.scheme?.lowercased(), scheme == "https" || scheme == "http" else { continue }
+            guard n.downloadRequestURL(bytes: 0) != nil else { continue }
+            if let upload = n.uploadURL,
+               !upload.isEmpty,
+               n.uploadRequestURL() == nil { continue }
             if n.id.isEmpty { n.id = "custom-\(UUID().uuidString.prefix(8))" }
             if allNodes.contains(where: { $0.id == n.id }) || accepted.contains(where: { $0.id == n.id }) { continue }
             if n.latencyURL.isEmpty { n.latencyURL = n.downloadURL }
+            else if n.latencyRequestURL == nil { continue }
             n.builtin = false
             accepted.append(n)
         }
@@ -133,6 +152,7 @@ final class NodeCatalog {
             var seen = Set<String>()
             let nodes = servers
                 .compactMap { $0.toNode() }
+                .filter(\.hasValidEndpoints)
                 .filter { seen.insert($0.id).inserted }
                 .sorted { $0.name < $1.name }
 
@@ -158,7 +178,7 @@ final class NodeCatalog {
     private func loadCarriers() {
         if let data = UserDefaults.standard.data(forKey: carrierKey),
            let list = try? JSONDecoder().decode([SpeedNode].self, from: data) {
-            carrierNodes = list
+            carrierNodes = list.filter(\.hasValidEndpoints)
         }
         if let t = UserDefaults.standard.object(forKey: carrierTimeKey) as? Date {
             carrierUpdatedAt = t
@@ -176,7 +196,8 @@ final class NodeCatalog {
 
     private func load() {
         guard let data = UserDefaults.standard.data(forKey: storageKey) else { return }
-        customNodes = (try? JSONDecoder().decode([SpeedNode].self, from: data)) ?? []
+        customNodes = ((try? JSONDecoder().decode([SpeedNode].self, from: data)) ?? [])
+            .filter(\.hasValidEndpoints)
     }
 
     private func save() {
