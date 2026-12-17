@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 启动窗口背景与品牌主色一致，避免白屏闪烁 -->
+    <color name="launch_background">#0A84FF</color>
+    <!-- Flutter 首帧背后的窗口底色，与 App 浅色背景一致 -->
+    <color name="app_background">#F2F2F7</color>
+</resources>

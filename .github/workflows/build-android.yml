@@ -1,0 +1,146 @@
+name: build-apk
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'flutter/**'
+      - 'tools/make_android_icons.py'
+      - '.github/workflows/build-android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: flutter
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.29.3'
+          channel: stable
+          cache: true
+
+      - name: Toolchain info
+        run: |
+          set -uo pipefail
+          flutter --version 2>&1 | tee android-build.log
+          java -version 2>&1 | tee -a android-build.log
+          echo "ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-unset}" | tee -a android-build.log
+          ls "${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}/platforms" 2>&1 | tee -a android-build.log || true
+
+      - name: Pub get
+        run: |
+          set -o pipefail
+          flutter pub get 2>&1 | tee -a android-build.log
+
+      - name: Analyze
+        run: |
+          set -o pipefail
+          flutter analyze 2>&1 | tee -a android-build.log
+
+      - name: Test
+        run: |
+          set -o pipefail
+          flutter test --concurrency=1 2>&1 | tee -a android-build.log
+
+      - name: Build release APK
+        run: |
+          set -o pipefail
+          flutter build apk --release 2>&1 | tee -a android-build.log
+
+      - name: Verify APK
+        if: success()
+        run: |
+          set -euo pipefail
+          APK="build/app/outputs/flutter-apk/app-release.apk"
+          ls -lh "$APK"
+          cp "$APK" ../NetProbe-android.apk
+          BUILD_TOOLS=$(ls -d "${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}"/build-tools/* | sort -V | tail -1)
+          echo "== build-tools: $BUILD_TOOLS =="
+          echo "== badging =="
+          "$BUILD_TOOLS/aapt" dump badging "$APK" | grep -E "^(package|sdkVersion|targetSdkVersion|application-label|application-icon|uses-permission|native-code|launchable-activity)" || true
+          echo "== signature =="
+          "$BUILD_TOOLS/apksigner" verify --print-certs "$APK" 2>&1 | head -10 || true
+          echo "== icon entries =="
+          unzip -l "$APK" | grep -E "ic_launcher|mipmap" | head -30 || true
+          echo "== contents =="
+          unzip -l "$APK" | tail -15
+
+      - name: Upload artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: NetProbe-android-apk
+          path: NetProbe-android.apk
+          if-no-files-found: error
+
+      - name: Publish release
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          TAG="android-${GITHUB_RUN_NUMBER}-${GITHUB_SHA::7}"
+          gh release create "$TAG" ../NetProbe-android.apk \
+            --title "NetProbe Android $TAG" \
+            --notes "Flutter 构建的 Android 版 APK（universal，含 arm64-v8a / armeabi-v7a / x86_64），使用模板默认的调试签名，可直接侧载安装（需允许安装未知来源应用）。包名 com.hexi.netprobe，Android 5.0+（minSdk 21）。" \
+            --latest || echo "release step failed (non-fatal)"
+
+      - name: Clear stale failure log
+        if: success()
+        working-directory: .
+        run: |
+          set -uo pipefail
+          if [ -f ci/android-last-failure.log ]; then
+            git rm -q --ignore-unmatch ci/android-last-failure.log || rm -f ci/android-last-failure.log
+            git config user.name "ci-bot"
+            git config user.email "ci-bot@users.noreply.github.com"
+            git commit -m "ci: clear stale android failure log [skip ci]" || true
+            git pull --rebase -q || true
+            git push || true
+          fi
+
+      - name: Commit failure log
+        if: failure()
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          mkdir -p ci
+          touch flutter/android-build.log
+          {
+            echo "run: $GITHUB_RUN_NUMBER  sha: $GITHUB_SHA"
+            echo "=== error lines ==="
+            grep -nE "error:|Error:|FAILURE|FAILED|Exception|error •|The following|No such file|Could not" flutter/android-build.log | head -150 || echo "(none)"
+            echo
+            echo "=== tail ==="
+            tail -c 50000 flutter/android-build.log || true
+          } > ci/android-last-failure.log
+          wc -c ci/android-last-failure.log
+          git config user.name "ci-bot"
+          git config user.email "ci-bot@users.noreply.github.com"
+          git add ci/android-last-failure.log
+          git commit -m "ci: android failure log for run $GITHUB_RUN_NUMBER [skip ci]" || echo "nothing to commit"
+          git pull --rebase -q || true
+          git push || echo "push failed (non-fatal)"

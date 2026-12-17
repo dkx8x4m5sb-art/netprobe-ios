@@ -92,3 +92,21 @@ jitter    += (|D(i)| - jitter) / 16
 结果里记录了机型（`uname` 的 machine 标识，如 `iPhone16,1`）、iOS 版本、热状态、是否低电量模式。
 
 这些不是装饰。同一台设备在「过热降频」状态下，成绩可以比正常状态低 30% 以上；低电量模式会限制网络与 CPU 调度。缺了这些字段的测试结果无法跨时间比较。
+
+## Android 版的实现差异
+
+口径与 iOS 版完全一致，换的是取数接口（代码见 `flutter/lib/core/`）：
+
+| 项 | iOS | Android（Dart） |
+|---|---|---|
+| 单调时钟 | `DispatchTime.uptimeNanoseconds` | `Stopwatch`（`core/clock.dart`） |
+| 下行字节 | `URLSession` data 回调 | `HttpClient` 响应流按 chunk 累加，`autoUncompress = false` 且带 `Accept-Encoding: identity` |
+| 上行字节 | `didSendBodyData` | 请求体写入并 `flush` 后按写入字节累加，同样可能含发送缓冲 |
+| 建连耗时 | `URLSessionTaskMetrics` | 单独 `Socket.connect` / `SecureSocket.connect` 计时，取中位数（不含 DNS） |
+| CPU | `TASK_THREAD_TIMES_INFO` | 读 `/proc/self/stat` 的 utime + stime（CLK_TCK = 100），单核 100% |
+| 机型 / 系统 | `uname` + `UIDevice` | MethodChannel `netprobe/device` 读 `Build.MANUFACTURER`/`MODEL`/`VERSION`（`core/device_info.dart`） |
+| 热状态 | `ProcessInfo.thermalState` | `PowerManager.currentThermalStatus`（API 29+，档位一一映射；更低版本记「未知」），测试收尾时读取 |
+| 低电量 | `isLowPowerModeEnabled` | `PowerManager.isPowerSaveMode` |
+| TCP_NODELAY / 收发缓冲 | 可手动设置 | Dart 不暴露 socket 选项，由系统决定 |
+
+因此 Android 版的回环 / LAN 数字不要直接与 iOS 版对比绝对值，只对比同一台机器上的相对变化。

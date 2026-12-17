@@ -9,6 +9,8 @@ on:
       - '**.md'
       - 'tools/**'
       - 'dist/**'
+      - 'flutter/**'
+      - '.github/workflows/build-android.yml'
   workflow_dispatch:
 
 permissions:
